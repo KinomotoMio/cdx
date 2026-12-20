@@ -35,7 +35,8 @@ Start a task in its own git worktree, check on its progress, review the diff, an
 
 ```bash
 # Start a background thread from a brief file in an isolated worktree
-cdx start api-auth -f brief.md --worktree -m gpt-6.1-sol -e high
+cdx models                         # inspect current model IDs and effort options
+cdx start api-auth -f brief.md --worktree -m <model-id> -e <advertised-effort>
 
 # Inspect active threads and recent steps
 cdx ls
@@ -59,6 +60,7 @@ cdx forget api-auth
 | --- | --- |
 | `cdx start <name> [prompt]` | Start a thread (`-f file`, `-C dir`, `--worktree`, `-m model`, `-e effort`, `--read-only`, `--net`, `--add-dir dir`, `-i image`, `--schema file.json`, `--wait`) |
 | `cdx ls` | List threads started by `cdx` with their current state |
+| `cdx models [--all] [--provider id]` | Query the current Codex model catalog (`--all` includes hidden models) |
 | `cdx show <name> [-n 15]` | Show thread state and its latest `n` steps |
 | `cdx wait <name> [--timeout 30m]` | Block until the current turn finishes and print its result |
 | `cdx result <name>` | Print how the last turn ended |

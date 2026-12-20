@@ -5,6 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { closeConnection } from "../lib/connection.mjs";
 import * as codex from "../lib/threads.mjs";
+import { listModels } from "../lib/models.mjs";
 import { report } from "../lib/report.mjs";
 
 const HELP = `cdx — delegate work to Codex threads that keep running in Codex's app-server
@@ -12,6 +13,7 @@ const HELP = `cdx — delegate work to Codex threads that keep running in Codex'
   cdx start <name> [prompt] [-f brief.md] [-C dir] [--worktree] [-m model] [-e effort]
                    [--read-only] [--net] [--add-dir dir]... [-i image]... [--schema file.json] [--wait]
   cdx ls                          threads cdx started, with their state
+  cdx models [--all] [--provider id] list models currently available from Codex
   cdx show <name> [-n 15]         state and latest steps
   cdx wait <name> [--timeout 30m] block until the current turn ends; print its result
   cdx result <name>               how the last turn ended
@@ -28,7 +30,7 @@ const HELP = `cdx — delegate work to Codex threads that keep running in Codex'
 function parse(argv) {
   const flags = { addDir: [], image: [] };
   const rest = [];
-  const value = { f: "file", C: "cwd", m: "model", e: "effort", n: "n", i: "image", "-schema": "schema", "-timeout": "timeout", "-add-dir": "addDir", "-thread": "thread" };
+  const value = { f: "file", C: "cwd", m: "model", e: "effort", n: "n", i: "image", "-schema": "schema", "-timeout": "timeout", "-add-dir": "addDir", "-thread": "thread", "-provider": "provider" };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === "-e" && rest[0] === "run") { flags.code = argv[++i]; continue; }
@@ -41,6 +43,7 @@ function parse(argv) {
     else if (a === "--wait") flags.wait = true;
     else if (a === "--json") flags.json = true;
     else if (a === "--stat") flags.stat = true;
+    else if (a === "--all") flags.all = true;
     else if (a === "-h" || a === "--help") flags.help = true;
     else if (a.startsWith("--")) throw new Error(`unknown option ${a}`);
     else rest.push(a);
@@ -118,6 +121,20 @@ async function main() {
   const out = (value, human) => (flags.json ? console.log(JSON.stringify(value, null, 2)) : human(value));
 
   switch (cmd) {
+    case "models": {
+      const models = await listModels({ includeHidden: flags.all, modelProvider: flags.provider });
+      return out(models, (v) => {
+        if (!v.length) return console.log("no models available");
+        for (const model of v) {
+          const marker = model.isDefault ? " *" : "";
+          const efforts = model.supportedReasoningEfforts?.map((e) => e.reasoningEffort).join(", ") || "none advertised";
+          console.log(`${model.id}${marker}  ${model.displayName || ""}`.trimEnd());
+          if (model.description) console.log(`  ${model.description}`);
+          console.log(`  reasoning: ${efforts}`);
+          if (model.hidden) console.log("  hidden");
+        }
+      });
+    }
     case "start": {
       const t = await codex.start({
         name,

@@ -61,6 +61,23 @@ test('bounded concurrency rejects invalid limits', async () => {
   }), { limit: 2 });
   assert.equal(peak, 2); assert.deepEqual(results, [0,1,2,3,4,5,6,7]);
 });
+test('model discovery follows app-server pagination and forwards filters', async () => {
+  const { listModels } = await import('../lib/models.mjs');
+  const { closeConnection } = await import('../lib/connection.mjs');
+  const original = Connection.open;
+  const calls = [];
+  Connection.open = async () => ({ alive: true, close() {}, async request(method, params) {
+    calls.push({ method, params });
+    return params.cursor ? { data: [{ id: 'second' }], nextCursor: null } : { data: [{ id: 'first' }], nextCursor: 'next' };
+  }});
+  try {
+    assert.deepEqual(await listModels({ includeHidden: true, modelProvider: 'custom', limit: 2 }), [{ id: 'first' }, { id: 'second' }]);
+    assert.deepEqual(calls.map((c) => c.params), [
+      { cursor: null, includeHidden: true, limit: 2, modelProvider: 'custom' },
+      { cursor: 'next', includeHidden: true, limit: 2, modelProvider: 'custom' },
+    ]);
+  } finally { await closeConnection(); Connection.open = original; }
+});
 test('failed first turn stays inspectable with native id and duplicate name is blocked', async () => {
   const { start } = await import('../lib/threads.mjs');
   const { closeConnection } = await import('../lib/connection.mjs');

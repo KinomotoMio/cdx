@@ -35,7 +35,8 @@ npm test
 
 ```bash
 # 从任务说明文件启动线程，使用独立 git worktree
-cdx start api-auth -f brief.md --worktree -m gpt-6.1-sol -e high
+cdx models                         # 查看当前模型 ID 与 reasoning effort
+cdx start api-auth -f brief.md --worktree -m <model-id> -e <advertised-effort>
 
 # 查看所有线程状态与最近执行步骤
 cdx ls
@@ -59,6 +60,7 @@ cdx forget api-auth
 | --- | --- |
 | `cdx start <name> [prompt]` | 启动新线程（支持 `-f file`、`-C dir`、`--worktree`、`-m model`、`-e effort`、`--read-only`、`--net`、`--add-dir dir`、`-i image`、`--schema file.json`、`--wait`） |
 | `cdx ls` | 列出 `cdx` 启动的线程及其当前状态 |
+| `cdx models [--all] [--provider id]` | 拉取 Codex 当前模型列表（`--all` 包含隐藏模型） |
 | `cdx show <name> [-n 15]` | 查看线程状态及最近 `n` 步执行记录 |
 | `cdx wait <name> [--timeout 30m]` | 阻塞等待当前轮次结束并输出结果 |
 | `cdx result <name>` | 查看上一轮次的结束状态与输出 |

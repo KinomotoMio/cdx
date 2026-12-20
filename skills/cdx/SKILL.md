@@ -37,7 +37,8 @@ The actions differ in what they do to the work in progress. Pick the one whose e
 A single action is a one-line command:
 
 ```bash
-cdx start api-auth -f brief.md --worktree -m gpt-6.1-sol -e high
+cdx models                         # inspect current model IDs and effort options
+cdx start api-auth -f brief.md --worktree -m <model-id> -e <advertised-effort>
 cdx show api-auth
 cdx wait api-auth          # in the background
 cdx diff api-auth
@@ -49,7 +50,7 @@ When the work needs composition, such as several threads in parallel, a decision
 cdx run - <<'EOF'
 const { readFileSync } = await import("node:fs");
 const pieces = ["queue", "store"].map(name =>
-  start({ name, prompt: readFileSync(`briefs/${name}.md`, "utf8"), worktree: true, model: "gpt-6.1-sol", effort: "high",
+  start({ name, prompt: readFileSync(`briefs/${name}.md`, "utf8"), worktree: true, model: "<model-id-from-cdx-models>", effort: "<advertised-effort>",
           schema: { type: "object", properties: { summary: { type: "string" }, risks: { type: "array", items: { type: "string" } } },
                     required: ["summary", "risks"], additionalProperties: false } }));
 const threads = await Promise.all(pieces);
@@ -82,9 +83,8 @@ Each script run is a new process. Write a complete script for each round instead
 
 Codex does best with a precise contract: backend services against a given API, data models and migrations, well-specified refactors with stated invariants, tests against a spec, scripts and infra, bulk mechanical changes, or an independent second implementation or review. Keep visual frontend work, UX and copy, product judgment, and anything resting on unwritten context for yourself. A frontend task can still give Codex its non-visual plumbing behind an interface you define.
 
-- `gpt-6.1-sol` at `high` effort is the workhorse for specified implementation; use `xhigh` for long multi-file or architecture-heavy work.
-- `gpt-6-astra` at `medium` effort, or `high` when needed, is for hard algorithms, cross-module design and subtle debugging.
-- `gpt-6-luna` is for mechanical edits.
+- Model availability changes over time. Before choosing a model, run `cdx models` and use the returned `id`, `description`, `isDefault`, and `supportedReasoningEfforts` fields. Use `cdx models --all` when a hidden model is explicitly needed.
+- Treat the catalog description as the current source of truth for model positioning. Match the task to the advertised specialty and choose an advertised reasoning effort. Do not copy model names from this Skill into new briefs because they can become stale.
 
 Two or three threads at once is usually what you can review well.
 
