@@ -58,7 +58,7 @@ cdx forget api-auth
 
 | Command | Description |
 | --- | --- |
-| `cdx start <name> [prompt]` | Start a thread (`-f file`, `-C dir`, `--worktree`, `-m model`, `-e effort`, `--read-only`, `--net`, `--add-dir dir`, `-i image`, `--schema file.json`, `--wait`) |
+| `cdx start <name> [prompt]` | Start a thread (`-f file`, `-C dir`, `--worktree`, `-m model`, `-e effort`, `--read-only`, `--net`, `--add-dir dir`, `-i image`, `--schema file.json`, `--wait`). Without `-m`, it uses the current catalog default. |
 | `cdx ls` | List threads started by `cdx` with their current state |
 | `cdx models [--all] [--provider id]` | Query the current Codex model catalog (`--all` includes hidden models) |
 | `cdx show <name> [-n 15]` | Show thread state and its latest `n` steps |

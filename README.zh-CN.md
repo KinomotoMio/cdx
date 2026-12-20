@@ -58,7 +58,7 @@ cdx forget api-auth
 
 | 命令 | 说明 |
 | --- | --- |
-| `cdx start <name> [prompt]` | 启动新线程（支持 `-f file`、`-C dir`、`--worktree`、`-m model`、`-e effort`、`--read-only`、`--net`、`--add-dir dir`、`-i image`、`--schema file.json`、`--wait`） |
+| `cdx start <name> [prompt]` | 启动新线程（支持 `-f file`、`-C dir`、`--worktree`、`-m model`、`-e effort`、`--read-only`、`--net`、`--add-dir dir`、`-i image`、`--schema file.json`、`--wait`）。不传 `-m` 时使用当前模型列表中的默认模型。 |
 | `cdx ls` | 列出 `cdx` 启动的线程及其当前状态 |
 | `cdx models [--all] [--provider id]` | 拉取 Codex 当前模型列表（`--all` 包含隐藏模型） |
 | `cdx show <name> [-n 15]` | 查看线程状态及最近 `n` 步执行记录 |

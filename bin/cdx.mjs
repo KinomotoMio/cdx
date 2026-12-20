@@ -136,12 +136,18 @@ async function main() {
       });
     }
     case "start": {
+      let model = flags.model;
+      if (!model) {
+        const available = await listModels();
+        model = available.find((candidate) => candidate.isDefault)?.id;
+        if (!model) throw new Error("model catalog did not advertise a default model; pass -m explicitly");
+      }
       const t = await codex.start({
         name,
         prompt: text(flags, words),
         cwd: flags.cwd,
         worktree: flags.worktree,
-        model: flags.model,
+        model,
         effort: flags.effort,
         sandbox: flags.readOnly ? "read" : "write",
         network: flags.net,

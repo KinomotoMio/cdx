@@ -83,7 +83,7 @@ Each script run is a new process. Write a complete script for each round instead
 
 Codex does best with a precise contract: backend services against a given API, data models and migrations, well-specified refactors with stated invariants, tests against a spec, scripts and infra, bulk mechanical changes, or an independent second implementation or review. Keep visual frontend work, UX and copy, product judgment, and anything resting on unwritten context for yourself. A frontend task can still give Codex its non-visual plumbing behind an interface you define.
 
-- Model availability changes over time. Before choosing a model, run `cdx models` and use the returned `id`, `description`, `isDefault`, and `supportedReasoningEfforts` fields. Use `cdx models --all` when a hidden model is explicitly needed.
+- Model availability changes over time. Before choosing a model, run `cdx models` and use the returned `id`, `description`, `isDefault`, and `supportedReasoningEfforts` fields. `cdx start` automatically uses the catalog entry marked `isDefault` when `-m` is omitted. Use `cdx models --all` when a hidden model is explicitly needed.
 - Treat the catalog description as the current source of truth for model positioning. Match the task to the advertised specialty and choose an advertised reasoning effort. Do not copy model names from this Skill into new briefs because they can become stale.
 
 Two or three threads at once is usually what you can review well.
