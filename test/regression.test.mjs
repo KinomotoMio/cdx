@@ -5,9 +5,10 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync, spawn } from 'node:child_process';
 import { EventEmitter } from 'node:events';
-import { Connection } from '../lib/connection.mjs';
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'cdx-test-'));
 process.env.CDX_HOME = tmp;
+// Only now: the modules settle on a directory as they load, and it must not be the real one.
+const { Connection } = await import('../lib/connection.mjs');
 const { Thread, thread, forget, all } = await import('../lib/threads.mjs');
 process.on('exit', () => fs.rmSync(tmp, { recursive: true, force: true }));
 class Socket extends EventEmitter {
@@ -83,7 +84,7 @@ test('failed first turn stays inspectable with native id and duplicate name is b
   const { closeConnection } = await import('../lib/connection.mjs');
   const original = Connection.open;
   Connection.open = async () => ({ alive: true, close() {}, async request(method) {
-    if (method === 'thread/start') return { thread: { id: 'native-id' }, model: 'test' };
+    if (method === 'thread/start') return { thread: { id: 'native-id' }, model: 'test', approvalPolicy: 'never', approvalsReviewer: 'user', sandbox: { type: 'dangerFullAccess' } };
     if (method === 'turn/start') throw new Error('simulated failure');
     return {};
   }});
@@ -94,4 +95,14 @@ test('failed first turn stays inspectable with native id and duplicate name is b
     await assert.rejects(start({ name: 'failed', prompt: 'test', cwd: tmp }), /already exists/);
     forget('failed');
   } finally { await closeConnection(); Connection.open = original; }
+});
+test('a sandbox that blocks the index is explained, and options are never taken for a prompt', async () => {
+  const { execFileSync } = await import('node:child_process');
+  const home = path.join(tmp, 'locked'); fs.mkdirSync(home); fs.chmodSync(home, 0o500);
+  const cdx = (args) => { try { execFileSync(process.execPath, [new URL('../bin/cdx.mjs', import.meta.url).pathname, ...args], { env: { ...process.env, CDX_HOME: home }, cwd: tmp, encoding: 'utf8', stdio: 'pipe' }); return ''; } catch (err) { return err.stderr; } };
+  try {
+    assert.match(cdx(['start', 'x', '--agent', 'claude', 'hi']), /cannot write to .*run cdx outside it.*nothing was started/s);
+    assert.match(cdx(['start', 'x', '--agent', 'claude', '-p', 'hi']), /unknown option -p/);
+    assert.match(cdx(['start', 'x', '--agent', 'claude', '--', '-p hi']), /cannot write to/);
+  } finally { fs.chmodSync(home, 0o700); }
 });

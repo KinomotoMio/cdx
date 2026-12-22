@@ -1,40 +1,54 @@
 #!/usr/bin/env node
-// cdx: delegate work to Codex threads hosted by Codex's own app-server daemon.
+// cdx: delegate work to Codex, Claude Code and Antigravity, and reach the sessions they already have.
 
 import fs from "node:fs";
 import path from "node:path";
 import { closeConnection } from "../lib/connection.mjs";
 import * as codex from "../lib/threads.mjs";
 import { listModels } from "../lib/models.mjs";
+import { listAgyModels } from "../lib/agy.mjs";
+import { listClaudeModels } from "../lib/claude.mjs";
+import { quota } from "../lib/quota.mjs";
 import { report } from "../lib/report.mjs";
 
-const HELP = `cdx — delegate work to Codex threads that keep running in Codex's app-server
+const HELP = `cdx — delegate work to Codex, Claude Code and Antigravity threads that keep running after cdx exits
 
-  cdx start <name> [prompt] [-f brief.md] [-C dir] [--worktree] [--from session] [-m model] [-e effort]
-                   [--read-only] [--net] [--add-dir dir]... [-i image]... [--schema file.json] [--wait]
-  cdx ls                          threads cdx started, with their state
-  cdx models [--all] [--provider id] list models currently available from Codex
-  cdx show <name|session> [-n 15] state and latest steps; also works on Codex sessions cdx did not start
+  cdx start <name> [prompt] [--agent codex|claude|agy] [-f brief.md] [-C dir] [--worktree] [--from session] [-m model] [-e effort]
+                   [--mode mode | --read-only] [--net] [--add-dir dir]... [-i image]... [--schema file.json] [--wait]
+  cdx ls [--archived]             threads cdx started, with their state
+  cdx models [--agent codex|claude|agy] [--all] [--provider id]   models currently available
+  cdx quota [--agent name]        how much of each agent's allowance is left; spends nothing
+  cdx show <name|session> [-n 15] state and latest steps; also works on sessions cdx did not start
   cdx wait <name> [--timeout 30m] block until the current turn ends; print its result
   cdx result <name|session>       how the last turn ended
   cdx steer <name> <text|-f file> add guidance to the running turn
   cdx send <name> <text|-f file> [-i image]... [--schema file.json] [--wait]   a new turn on a stopped thread
   cdx stop <name>                 interrupt the running turn
   cdx ask <session> <question|-f file> [-m model] [-e effort] [--schema file.json] [--timeout 10m]
-                                  ask any Codex session, by id or link, without changing it
+                                  ask any session without changing it
   cdx diff <name> [--stat]        changes since the thread started
-  cdx forget <name>               drop it from cdx's list (Codex keeps the thread)
-  cdx run <script.mjs | - | -e code>   run a script with start/thread/ask/list/all/forget in scope
+  cdx archive <name|session>...   put sessions into their agent's own archive (Codex only); cdx unarchive restores them
+  cdx forget <name>               drop it from cdx's list (the agent keeps the session)
+  cdx run <script.mjs | - | -e code>   run a script with start/thread/ask/list/all/archive/forget in scope
   cdx report <text|-f file> [--thread name]   record a problem with cdx itself in ~/.cdx/reports/
 
+  <session> is codex:<id>, claude:<id>, agy:<id>, a codex://threads/ link, an id as obelisk prints it, or a name.
+  Settings go in ~/.cdx/config.json, one section per agent; README.md describes them.
+  --mode takes the agent's own name for what it may do unasked:
+      codex   read-only, workspace-write, approve-for-me, danger-full-access
+      claude  plan, acceptEdits, auto, dontAsk, bypassPermissions
+      agy     plan, accept-edits, auto
+    Without it, ~/.cdx/config.json decides, e.g. { "codex": { "mode": "workspace-write" } },
+    then the agent's own configuration; one that would wait for approval becomes its automatic mode.
   --json prints machine-readable output for any command.`;
 
 function parse(argv) {
   const flags = { addDir: [], image: [] };
   const rest = [];
-  const value = { f: "file", C: "cwd", m: "model", e: "effort", n: "n", i: "image", "-schema": "schema", "-timeout": "timeout", "-add-dir": "addDir", "-thread": "thread", "-provider": "provider", "-from": "from" };
+  const value = { f: "file", C: "cwd", m: "model", e: "effort", n: "n", i: "image", "-schema": "schema", "-timeout": "timeout", "-add-dir": "addDir", "-thread": "thread", "-provider": "provider", "-from": "from", "-agent": "agent", "-mode": "mode" };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
+    if (a === "--") { rest.push(...argv.slice(i + 1)); break; }
     if (a === "-e" && rest[0] === "run") { flags.code = argv[++i]; continue; }
     const key = a.startsWith("-") ? value[a.slice(1)] : undefined;
     if (key === "addDir" || key === "image") flags[key].push(argv[++i]);
@@ -46,8 +60,9 @@ function parse(argv) {
     else if (a === "--json") flags.json = true;
     else if (a === "--stat") flags.stat = true;
     else if (a === "--all") flags.all = true;
+    else if (a === "--archived") flags.archived = true;
     else if (a === "-h" || a === "--help") flags.help = true;
-    else if (a.startsWith("--")) throw new Error(`unknown option ${a}`);
+    else if (/^-\S+$/.test(a)) throw new Error(`unknown option ${a}; see cdx help, or put -- before text that starts with a dash`);
     else rest.push(a);
   }
   return { flags, rest };
@@ -74,7 +89,7 @@ function schema(flags) {
 const clip = (s, n = 400) => (s && s.length > n ? s.slice(0, n) + "…" : s ?? "");
 
 function printStatus(s) {
-  console.log(`${s.title ?? s.name}  ${s.state}  turns=${s.turns}  ${s.cwd}${s.branch ? `  (${s.branch})` : ""}`);
+  console.log(`${s.title ?? s.name}  ${s.agent}${s.mode ? ` ${s.mode}` : ""}  ${s.state}${s.archived ? ", archived" : ""}  turns=${s.turns}  ${s.cwd}${s.branch ? `  (${s.branch})` : ""}`);
   if (s.filesChanged?.length) console.log(`  files: ${s.filesChanged.join(", ")}`);
   if (s.lastMessage) console.log(`  last: ${clip(s.lastMessage, 300).replace(/\n/g, "\n        ")}`);
 }
@@ -104,7 +119,7 @@ function printResult(r) {
 }
 
 function printAnswer(r) {
-  console.log(`from codex ${r.from.id}  ${r.from.title ?? "(untitled)"}  (last active ${r.from.updatedAt.slice(0, 10)})`);
+  console.log(`from ${r.from.agent} ${r.from.id}  ${r.from.title ?? "(untitled)"}  (last active ${r.from.updatedAt.slice(0, 10)})`);
   if (r.state !== "completed") console.log(`${r.state}${r.error ? `: ${r.error}` : ""}`);
   if (r.text) console.log(`\n${r.text}`);
 }
@@ -115,8 +130,8 @@ async function runScript(flags, file) {
   else if (!file || file === "-") code = fs.readFileSync(0, "utf8");
   else code = fs.readFileSync(path.resolve(file), "utf8");
   const AsyncFunction = (async () => {}).constructor;
-  const fn = new AsyncFunction("start", "thread", "ask", "list", "all", "forget", code);
-  const out = await fn(codex.start, codex.thread, codex.ask, codex.list, codex.all, codex.forget);
+  const fn = new AsyncFunction("start", "thread", "ask", "list", "all", "archive", "forget", code);
+  const out = await fn(codex.start, codex.thread, codex.ask, codex.list, codex.all, codex.archive, codex.forget);
   if (out !== undefined) console.log(JSON.stringify(out, null, 2));
 }
 
@@ -130,7 +145,10 @@ async function main() {
 
   switch (cmd) {
     case "models": {
-      const models = await listModels({ includeHidden: flags.all, modelProvider: flags.provider });
+      const catalogs = { codex: () => listModels({ includeHidden: flags.all, modelProvider: flags.provider }), claude: listClaudeModels, agy: listAgyModels };
+      const catalog = catalogs[flags.agent ?? "codex"];
+      if (!catalog) throw new Error(`agent must be one of ${Object.keys(catalogs).join(", ")}, not ${flags.agent}`);
+      const models = await catalog();
       return out(models, (v) => {
         if (!v.length) return console.log("no models available");
         for (const model of v) {
@@ -138,27 +156,45 @@ async function main() {
           const efforts = model.supportedReasoningEfforts?.map((e) => e.reasoningEffort).join(", ") || "none advertised";
           console.log(`${model.id}${marker}  ${model.displayName || ""}`.trimEnd());
           if (model.description) console.log(`  ${model.description}`);
-          console.log(`  reasoning: ${efforts}`);
+          if (model.supportedReasoningEfforts) console.log(`  reasoning: ${efforts}`);
           if (model.hidden) console.log("  hidden");
+        }
+      });
+    }
+    case "quota": {
+      const accounts = await quota(flags.agent);
+      if (accounts.every((a) => a.error)) process.exitCode = 1;
+      return out(accounts, (v) => {
+        for (const a of v) {
+          console.log(a.agent + (a.account ? `  ${a.account}` : ""));
+          if (a.error) console.log(`  could not be read: ${a.error}`);
+          for (const w of a.windows ?? []) {
+            const at = new Date(w.resetsAt ?? NaN);
+            const resets = isNaN(at) ? w.resetsAt : at.toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+            console.log(`  ${`${Math.round(w.leftPercent)}%`.padStart(4)} left  ${w.name}${resets ? `, resets ${resets}` : ""}`);
+          }
         }
       });
     }
     case "start": {
       let model = flags.model;
-      if (!model) {
+      // Codex gets the catalog's current default; the others apply their own.
+      if (!model && (flags.agent ?? codex.agentOf(flags.from)) === "codex") {
         const available = await listModels();
         model = available.find((candidate) => candidate.isDefault)?.id;
         if (!model) throw new Error("model catalog did not advertise a default model; pass -m explicitly");
       }
       const t = await codex.start({
         name,
+        agent: flags.agent,
         prompt: text(flags, words),
         cwd: flags.cwd,
         worktree: flags.worktree,
         from: flags.from,
         model,
         effort: flags.effort,
-        sandbox: flags.readOnly ? "read" : "write",
+        mode: flags.mode,
+        sandbox: flags.readOnly ? "read" : undefined,
         network: flags.net,
         addDirs: flags.addDir,
         images: flags.image,
@@ -166,10 +202,27 @@ async function main() {
       });
       if (t.note) console.error(`note: ${t.note}`);
       if (flags.wait) return out(await t.wait(), printResult);
-      return out({ name: t.name, id: t.id, cwd: t.cwd }, (v) => console.log(`started ${v.name}  ${v.id}\n  ${v.cwd}`));
+      const { mode } = await t.status().catch(() => ({}));
+      return out({ name: t.name, id: t.id, cwd: t.cwd, mode }, (v) => console.log(`started ${v.name}  ${v.id}${v.mode ? `  (${v.mode})` : ""}\n  ${v.cwd}`));
     }
-    case "ls":
-      return out(await codex.list(), (v) => (v.length ? v.forEach(printStatus) : console.log("no threads")));
+    case "ls": {
+      const all = await codex.list({ archived: "all" });
+      const shown = all.filter((s) => Boolean(s.archived) === Boolean(flags.archived));
+      const hidden = flags.archived ? 0 : all.length - shown.length;
+      out(shown, (v) => (v.length ? v.forEach(printStatus) : console.log(flags.archived ? "no archived threads" : "no threads")));
+      if (hidden) console.error(`${hidden} archived; cdx ls --archived shows them`);
+      return;
+    }
+    case "archive":
+    case "unarchive": {
+      if (!name) throw new Error(`name the threads or sessions to ${cmd}`);
+      const done = [];
+      for (const ref of [name, ...words]) {
+        try { done.push(await codex.archive(ref, { restore: cmd === "unarchive" })); }
+        catch (err) { process.exitCode = 1; done.push({ name: ref, error: err.message }); }
+      }
+      return out(done, (v) => v.forEach((s) => (s.error ? console.error(`cdx: ${s.name}: ${s.error}`) : console.log(`${s.changed ? "" : "already "}${s.archived ? "archived" : cmd === "unarchive" && !s.changed ? "active" : "restored"} ${s.title ?? s.name}`))));
+    }
     case "show":
       return out(await codex.thread(name).peek(Number(flags.n ?? 15)), (v) => {
         printStatus(v);
@@ -184,6 +237,7 @@ async function main() {
       return out({ steered: name }, () => console.log(`steered ${name}`));
     case "send": {
       const t = await codex.thread(name).send(text(flags, words), { schema: schema(flags), effort: flags.effort, model: flags.model, images: flags.image });
+      if (t.note) console.error(`note: ${t.note}`);
       if (flags.wait) return out(await t.wait(), printResult);
       return out({ sent: name }, () => console.log(`new turn on ${name}`));
     }
@@ -199,7 +253,7 @@ async function main() {
     case "diff":
       return console.log(codex.thread(name).diff({ stat: flags.stat }));
     case "forget":
-      return out(codex.forget(name), (v) => console.log(`forgot ${v.name} (Codex thread ${v.id} remains)`));
+      return out(codex.forget(name), (v) => console.log(`forgot ${v.name} (${v.agent} session ${v.id} remains)`));
     case "run":
       return runScript(flags, name);
     case "report": {

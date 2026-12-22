@@ -56,8 +56,8 @@ test('accepts obelisk ids, links, bare ids and cdx names; refuses other agents',
       await withCodex({ reply: 'ok' }, async (calls) => { await ask(ref, 'q'); assert.equal(params(calls, 'thread/fork').threadId, ID); });
     }
     await withCodex({ reply: 'ok' }, async (calls) => {
-      await assert.rejects(ask(`antigravity:${ID}`, 'q'), /Codex sessions only/);
-      await assert.rejects(ask('nobody', 'q'), /no Codex session nobody/);
+      await assert.rejects(ask(`kiro:${ID}`, 'q'), /Antigravity sessions, not kiro/);
+      await assert.rejects(ask('nobody', 'q'), /no session nobody/);
       await assert.rejects(ask(ID, '  '), /question is required/);
       assert.equal(calls.length, 0);
     });
@@ -79,7 +79,7 @@ test('a timeout interrupts the fork; a lost connection does not hang', async () 
   });
 });
 test('explains an id that is not a Codex session, and passes on other fork errors', async () => {
-  await withCodex({ forkError: 'thread/fork: no rollout found for thread id x' }, () => assert.rejects(ask(ID, 'q'), /belongs to another agent/));
+  await withCodex({ forkError: 'thread/fork: no rollout found for thread id x' }, () => assert.rejects(ask(ID, 'q'), /not among the Claude Code or Antigravity/));
   await withCodex({ forkError: 'thread/fork: session x is archived. Run `codex unarchive x`' }, () => assert.rejects(ask(ID, 'q'), /codex unarchive x`$/));
 });
 
@@ -88,7 +88,7 @@ async function withThreads(turn, status, fn) {
   Connection.open = async () => ({ alive: true, close() {}, listen: () => () => {}, async request(method, p) {
     calls.push([method, p]);
     if (method === 'thread/read') return { thread: { name: 'Theirs', cwd: tmp, status, turns: [turn] } };
-    if (method === 'thread/fork' || method === 'thread/start') return { thread: { id: 'new-id' }, model: 'm' };
+    if (method === 'thread/fork' || method === 'thread/start') return { thread: { id: 'new-id' }, model: 'm', approvalPolicy: 'never', approvalsReviewer: 'user', sandbox: { type: 'workspaceWrite', writableRoots: [], networkAccess: false } };
     return {};
   } });
   try { return await fn(calls); } finally { await closeConnection(); Connection.open = original; }
@@ -111,7 +111,7 @@ test('start --from forks the session into a new cdx thread in its directory', as
     try {
       assert.deepEqual([t.id, t.cwd, t.entry.from], ['new-id', tmp, ID]);
       const fork = params(calls, 'thread/fork');
-      assert.equal(fork.threadId, ID); assert.equal(fork.ephemeral, undefined); assert.equal(fork.sandbox, 'workspace-write');
+      assert.equal(fork.threadId, ID); assert.equal(fork.ephemeral, undefined);
       assert.equal(params(calls, 'thread/start'), undefined); assert.equal(params(calls, 'turn/start').threadId, 'new-id');
     } finally { forget('cont'); }
   });
