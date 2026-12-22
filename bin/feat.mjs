@@ -15,7 +15,7 @@ const HELP = `feat — delegate work to Codex, Claude Code and Antigravity threa
 
   feat start <name> [prompt] [--agent codex|claude|agy] [-f brief.md] [-C dir] [--worktree] [--from session] [-m model] [-e effort]
                    [--mode mode | --read-only] [--net] [--add-dir dir]... [-i image]... [--schema file.json] [--wait]
-  feat ls [--archived]             threads feat started, with their state
+  feat ls [--faded]                threads feat started, with their state
   feat models [--agent codex|claude|agy] [--all] [--provider id]   models currently available
   feat quota [--agent name]        how much of each agent's allowance is left; spends nothing
   feat show <name|session> [-n 15] state and latest steps; also works on sessions feat did not start
@@ -27,9 +27,10 @@ const HELP = `feat — delegate work to Codex, Claude Code and Antigravity threa
   feat ask <session> <question|-f file> [-m model] [-e effort] [--schema file.json] [--timeout 10m]
                                   ask any session without changing it
   feat diff <name> [--stat]        changes since the thread started
-  feat archive <name|session>...   put sessions into their agent's own archive (Codex only); feat unarchive restores them
+  feat fade <name|session>...      put sessions into their agent's own archive; they stay readable (Codex only)
+  feat encore <name|session>...    bring archived sessions back; runs nothing
   feat forget <name>               drop it from feat's list (the agent keeps the session)
-  feat run <script.mjs | - | -e code>   run a script with start/thread/ask/list/all/archive/forget in scope
+  feat run <script.mjs | - | -e code>   run a script with start/thread/ask/list/all/fade/encore/forget in scope
   feat report <text|-f file> [--thread name]   record a problem with feat itself in ~/.feat/reports/
 
   <session> is codex:<id>, claude:<id>, agy:<id>, a codex://threads/ link, an id as obelisk prints it, or a name.
@@ -61,7 +62,7 @@ function parse(argv) {
     else if (a === "--json") flags.json = true;
     else if (a === "--stat") flags.stat = true;
     else if (a === "--all") flags.all = true;
-    else if (a === "--archived") flags.archived = true;
+    else if (a === "--faded" || a === "--archived") flags.faded = true;
     else if (a === "-h" || a === "--help") flags.help = true;
     else if (/^-\S+$/.test(a)) throw new Error(`unknown option ${a}; see feat help, or put -- before text that starts with a dash`);
     else rest.push(a);
@@ -91,7 +92,7 @@ function schema(flags) {
 const clip = (s, n = 400) => (s && s.length > n ? s.slice(0, n) + "…" : s ?? "");
 
 function printStatus(s) {
-  console.log(`${s.title ?? s.name}  ${s.agent}${s.mode ? ` ${s.mode}` : ""}  ${s.state}${s.archived ? ", archived" : ""}  turns=${s.turns}  ${s.cwd}${s.branch ? `  (${s.branch})` : ""}`);
+  console.log(`${s.title ?? s.name}  ${s.agent}${s.mode ? ` ${s.mode}` : ""}  ${s.state}${s.archived ? ", faded" : ""}  turns=${s.turns}  ${s.cwd}${s.branch ? `  (${s.branch})` : ""}`);
   if (s.filesChanged?.length) console.log(`  files: ${s.filesChanged.join(", ")}`);
   if (s.lastMessage) console.log(`  last: ${clip(s.lastMessage, 300).replace(/\n/g, "\n        ")}`);
 }
@@ -132,8 +133,8 @@ async function runScript(flags, file) {
   else if (!file || file === "-") code = fs.readFileSync(0, "utf8");
   else code = fs.readFileSync(path.resolve(file), "utf8");
   const AsyncFunction = (async () => {}).constructor;
-  const fn = new AsyncFunction("start", "thread", "ask", "list", "all", "archive", "forget", code);
-  const out = await fn(codex.start, codex.thread, codex.ask, codex.list, codex.all, codex.archive, codex.forget);
+  const fn = new AsyncFunction("start", "thread", "ask", "list", "all", "fade", "encore", "forget", code);
+  const out = await fn(codex.start, codex.thread, codex.ask, codex.list, codex.all, codex.fade, codex.encore, codex.forget);
   if (out !== undefined) console.log(JSON.stringify(out, null, 2));
 }
 
@@ -209,21 +210,25 @@ async function main() {
     }
     case "ls": {
       const all = await codex.list({ archived: "all" });
-      const shown = all.filter((s) => Boolean(s.archived) === Boolean(flags.archived));
-      const hidden = flags.archived ? 0 : all.length - shown.length;
-      out(shown, (v) => (v.length ? v.forEach(printStatus) : console.log(flags.archived ? "no archived threads" : "no threads")));
-      if (hidden) console.error(`${hidden} archived; feat ls --archived shows them`);
+      const shown = all.filter((s) => Boolean(s.archived) === Boolean(flags.faded));
+      const hidden = flags.faded ? 0 : all.length - shown.length;
+      out(shown, (v) => (v.length ? v.forEach(printStatus) : console.log(flags.faded ? "no faded threads" : "no threads")));
+      if (hidden) console.error(`${hidden} faded; feat ls --faded shows them`);
       return;
     }
+    // The plain words work too: they are what an agent tries first, and what Codex calls it.
+    case "fade":
     case "archive":
+    case "encore":
     case "unarchive": {
+      const act = cmd === "fade" || cmd === "archive" ? codex.fade : codex.encore;
       if (!name) throw new Error(`name the threads or sessions to ${cmd}`);
       const done = [];
       for (const ref of [name, ...words]) {
-        try { done.push(await codex.archive(ref, { restore: cmd === "unarchive" })); }
+        try { done.push(await act(ref)); }
         catch (err) { process.exitCode = 1; done.push({ name: ref, error: err.message }); }
       }
-      return out(done, (v) => v.forEach((s) => (s.error ? console.error(`feat: ${s.name}: ${s.error}`) : console.log(`${s.changed ? "" : "already "}${s.archived ? "archived" : cmd === "unarchive" && !s.changed ? "active" : "restored"} ${s.title ?? s.name}`))));
+      return out(done, (v) => v.forEach((s) => (s.error ? console.error(`feat: ${s.name}: ${s.error}`) : console.log(`${s.changed ? "" : "already "}${s.archived ? "faded" : "back"}: ${s.title ?? s.name}`))));
     }
     case "show":
       return out(await codex.thread(name).peek(Number(flags.n ?? 15)), (v) => {

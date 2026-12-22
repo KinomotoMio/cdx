@@ -115,9 +115,10 @@ feat forget api-auth
 | `feat ask <session> <question\|-f file>` | Ask any session (`codex:<id>`, `claude:<id>`, `agy:<id>`, or a `codex://threads/` link) through a temporary read-only copy (`-m`, `-e`, `--schema`, `--timeout 10m`). The original is not changed. |
 | `feat stop <name>` | Interrupt the running turn |
 | `feat diff <name> [--stat]` | Show committed and uncommitted changes since the thread started |
-| `feat archive <name\|session>...` | Put sessions into the agent's own archive; `feat unarchive` restores them and `feat ls --archived` lists them. Codex only: Claude Code and Antigravity offer no command for it |
+| `feat fade <name\|session>...` | Put sessions into the agent's own archive, where they stay readable; `feat ls --faded` lists them. Codex only: Claude Code and Antigravity offer no command for it. `feat archive` does the same |
+| `feat encore <name\|session>...` | Bring archived sessions back, without running anything. `feat unarchive` does the same |
 | `feat forget <name>` | Remove the thread from `feat`'s index (Codex keeps the underlying thread) |
-| `feat run <script.mjs \| - \| -e code>` | Run an async script with `start`, `thread`, `ask`, `list`, `all`, and `forget` in scope |
+| `feat run <script.mjs \| - \| -e code>` | Run an async script with `start`, `thread`, `ask`, `list`, `all`, `fade`, `encore`, and `forget` in scope |
 | `feat report <text\|-f file> [--thread name]` | Save a diagnostic report for `feat` itself under `~/.feat/reports/` |
 
 Pass `--json` to any command for machine-readable JSON output. Prompts and messages can also be piped via `stdin`.

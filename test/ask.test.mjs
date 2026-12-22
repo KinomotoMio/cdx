@@ -80,7 +80,7 @@ test('a timeout interrupts the fork; a lost connection does not hang', async () 
 });
 test('explains an id that is not a Codex session, and passes on other fork errors', async () => {
   await withCodex({ forkError: 'thread/fork: no rollout found for thread id x' }, () => assert.rejects(ask(ID, 'q'), /not among the Claude Code or Antigravity/));
-  await withCodex({ forkError: 'thread/fork: session x is archived. Run `codex unarchive x`' }, () => assert.rejects(ask(ID, 'q'), /codex unarchive x`$/));
+  await withCodex({ forkError: 'thread/fork: session x is archived. Run `codex unarchive x`' }, () => assert.rejects(ask(ID, 'q'), /is archived; feat encore codex:.* brings it back$/));
 });
 
 async function withThreads(turn, status, fn) {

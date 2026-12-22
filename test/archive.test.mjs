@@ -7,7 +7,7 @@ import path from 'node:path';
 const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'feat-archive-')));
 process.env.FEAT_HOME = tmp;
 const { Connection, closeConnection } = await import('../lib/connection.mjs');
-const { archive, list, thread } = await import('../lib/threads.mjs');
+const { encore, fade, list, thread } = await import('../lib/threads.mjs');
 process.on('exit', () => fs.rmSync(tmp, { recursive: true, force: true }));
 const id = (n) => `01a00000-0000-7000-8000-00000000000${n}`;
 
@@ -21,17 +21,17 @@ test('archives through Codex, keeps the thread within reach, and restores it', a
   } });
   const names = async (opts) => (await list(opts)).filter((s) => s.agent === 'codex').map((s) => s.name).sort();
   try {
-    assert.equal((await archive('done')).changed, true);
-    assert.equal((await archive('done')).changed, false);
+    assert.equal((await fade('done')).changed, true);
+    assert.equal((await fade('done')).changed, false);
     assert.deepEqual([await names(), await names({ archived: true }), await names({ archived: 'all' })], [['busy', 'open'], ['done'], ['busy', 'done', 'open']]);
     assert.deepEqual([(await thread('done').status()).archived, (await thread('done').result()).text], [true, 'result']);
-    assert.equal((await archive('done', { restore: true })).changed, true);
+    assert.equal((await encore('done')).changed, true);
     assert.deepEqual(await names(), ['busy', 'done', 'open']);
-    assert.equal((await archive(`codex:${id(6)}`)).title, 'Theirs');
+    assert.equal((await fade(`codex:${id(6)}`)).title, 'Theirs');
     assert.deepEqual(writes, ['thread/archive', 'thread/unarchive', 'thread/archive']);
-    await assert.rejects(archive('busy'), /still running/);
-    await assert.rejects(archive('open'), /open in another app/);
-    await assert.rejects(archive('cc'), /Claude Code has no archive.*Nothing was changed/);
-    await assert.rejects(archive('ag'), /press F3.*Nothing was changed/);
+    await assert.rejects(fade('busy'), /still running/);
+    await assert.rejects(fade('open'), /open in another app/);
+    await assert.rejects(fade('cc'), /Claude Code has no archive.*Nothing was changed/);
+    await assert.rejects(fade('ag'), /press F3.*Nothing was changed/);
   } finally { await closeConnection(); Connection.open = original; }
 });

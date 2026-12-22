@@ -115,9 +115,10 @@ feat forget api-auth
 | `feat ask <session> <问题\|-f file>` | 向任意会话提问（用 `codex:<id>`、`claude:<id>`、`agy:<id>` 或 `codex://threads/` 链接），问的是临时只读副本，原会话不变（`-m`、`-e`、`--schema`、`--timeout 10m`）。 |
 | `feat stop <name>` | 中断当前正在运行的轮次 |
 | `feat diff <name> [--stat]` | 查看线程启动以来的已提交与未提交变更 |
-| `feat archive <name\|session>...` | 放入该 Agent 自己的归档；`feat unarchive` 恢复，`feat ls --archived` 查看。仅支持 Codex，Claude Code 与 Antigravity 没有提供对应命令 |
+| `feat fade <name\|session>...` | 淡出：放入该 Agent 自己的归档，内容仍可读取，`feat ls --faded` 查看。仅支持 Codex，Claude Code 与 Antigravity 没有提供对应命令。`feat archive` 等价 |
+| `feat encore <name\|session>...` | 返场：恢复已归档的会话，不会重新运行。`feat unarchive` 等价 |
 | `feat forget <name>` | 从 `feat` 索引中移除该线程（Codex 内部仍保留原线程） |
-| `feat run <script.mjs \| - \| -e code>` | 运行内置 `start`、`thread`、`ask`、`list`、`all`、`forget` 的异步脚本 |
+| `feat run <script.mjs \| - \| -e code>` | 运行内置 `start`、`thread`、`ask`、`list`、`all`、`fade`、`encore`、`forget` 的异步脚本 |
 | `feat report <text\|-f file> [--thread name]` | 将 `feat` 自身的问题诊断报告记录到 `~/.feat/reports/` |
 
 所有命令均可加 `--json` 输出机器可读的 JSON；提示词与消息文本也支持通过 `stdin` 管道传入。
