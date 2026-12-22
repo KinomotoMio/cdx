@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// cdx: delegate work to Codex, Claude Code and Antigravity, and reach the sessions they already have.
+// feat: delegate work to Codex, Claude Code and Antigravity, and reach the sessions they already have.
 
 import fs from "node:fs";
 import path from "node:path";
@@ -11,34 +11,35 @@ import { listClaudeModels } from "../lib/claude.mjs";
 import { quota } from "../lib/quota.mjs";
 import { report } from "../lib/report.mjs";
 
-const HELP = `cdx — delegate work to Codex, Claude Code and Antigravity threads that keep running after cdx exits
+const HELP = `feat — delegate work to Codex, Claude Code and Antigravity threads that keep running after feat exits
 
-  cdx start <name> [prompt] [--agent codex|claude|agy] [-f brief.md] [-C dir] [--worktree] [--from session] [-m model] [-e effort]
+  feat start <name> [prompt] [--agent codex|claude|agy] [-f brief.md] [-C dir] [--worktree] [--from session] [-m model] [-e effort]
                    [--mode mode | --read-only] [--net] [--add-dir dir]... [-i image]... [--schema file.json] [--wait]
-  cdx ls [--archived]             threads cdx started, with their state
-  cdx models [--agent codex|claude|agy] [--all] [--provider id]   models currently available
-  cdx quota [--agent name]        how much of each agent's allowance is left; spends nothing
-  cdx show <name|session> [-n 15] state and latest steps; also works on sessions cdx did not start
-  cdx wait <name> [--timeout 30m] block until the current turn ends; print its result
-  cdx result <name|session>       how the last turn ended
-  cdx steer <name> <text|-f file> add guidance to the running turn
-  cdx send <name> <text|-f file> [-i image]... [--schema file.json] [--wait]   a new turn on a stopped thread
-  cdx stop <name>                 interrupt the running turn
-  cdx ask <session> <question|-f file> [-m model] [-e effort] [--schema file.json] [--timeout 10m]
+  feat ls [--archived]             threads feat started, with their state
+  feat models [--agent codex|claude|agy] [--all] [--provider id]   models currently available
+  feat quota [--agent name]        how much of each agent's allowance is left; spends nothing
+  feat show <name|session> [-n 15] state and latest steps; also works on sessions feat did not start
+  feat wait <name> [--timeout 30m] block until the current turn ends; print its result
+  feat result <name|session>       how the last turn ended
+  feat steer <name> <text|-f file> add guidance to the running turn
+  feat send <name> <text|-f file> [-i image]... [--schema file.json] [--wait]   a new turn on a stopped thread
+  feat stop <name>                 interrupt the running turn
+  feat ask <session> <question|-f file> [-m model] [-e effort] [--schema file.json] [--timeout 10m]
                                   ask any session without changing it
-  cdx diff <name> [--stat]        changes since the thread started
-  cdx archive <name|session>...   put sessions into their agent's own archive (Codex only); cdx unarchive restores them
-  cdx forget <name>               drop it from cdx's list (the agent keeps the session)
-  cdx run <script.mjs | - | -e code>   run a script with start/thread/ask/list/all/archive/forget in scope
-  cdx report <text|-f file> [--thread name]   record a problem with cdx itself in ~/.cdx/reports/
+  feat diff <name> [--stat]        changes since the thread started
+  feat archive <name|session>...   put sessions into their agent's own archive (Codex only); feat unarchive restores them
+  feat forget <name>               drop it from feat's list (the agent keeps the session)
+  feat run <script.mjs | - | -e code>   run a script with start/thread/ask/list/all/archive/forget in scope
+  feat report <text|-f file> [--thread name]   record a problem with feat itself in ~/.feat/reports/
 
   <session> is codex:<id>, claude:<id>, agy:<id>, a codex://threads/ link, an id as obelisk prints it, or a name.
-  Settings go in ~/.cdx/config.json, one section per agent; README.md describes them.
+  A lone - in place of the text reads it from standard input.
+  Settings go in ~/.feat/config.json, one section per agent; README.md describes them.
   --mode takes the agent's own name for what it may do unasked:
       codex   read-only, workspace-write, approve-for-me, danger-full-access
       claude  plan, acceptEdits, auto, dontAsk, bypassPermissions
       agy     plan, accept-edits, auto
-    Without it, ~/.cdx/config.json decides, e.g. { "codex": { "mode": "workspace-write" } },
+    Without it, ~/.feat/config.json decides, e.g. { "codex": { "mode": "workspace-write" } },
     then the agent's own configuration; one that would wait for approval becomes its automatic mode.
   --json prints machine-readable output for any command.`;
 
@@ -62,7 +63,7 @@ function parse(argv) {
     else if (a === "--all") flags.all = true;
     else if (a === "--archived") flags.archived = true;
     else if (a === "-h" || a === "--help") flags.help = true;
-    else if (/^-\S+$/.test(a)) throw new Error(`unknown option ${a}; see cdx help, or put -- before text that starts with a dash`);
+    else if (/^-\S+$/.test(a)) throw new Error(`unknown option ${a}; see feat help, or put -- before text that starts with a dash`);
     else rest.push(a);
   }
   return { flags, rest };
@@ -76,9 +77,10 @@ function duration(s) {
 }
 
 function text(flags, words) {
-  if (flags.file) return fs.readFileSync(flags.file, "utf8");
-  if (words.length) return words.join(" ");
-  if (!process.stdin.isTTY) return fs.readFileSync(0, "utf8");
+  const stdin = flags.file === "-" || (!flags.file && words.length === 1 && words[0] === "-");
+  if (flags.file && !stdin) return fs.readFileSync(flags.file, "utf8");
+  if (words.length && !stdin) return words.join(" ");
+  if (stdin || !process.stdin.isTTY) return fs.readFileSync(0, "utf8");
   return "";
 }
 
@@ -210,7 +212,7 @@ async function main() {
       const shown = all.filter((s) => Boolean(s.archived) === Boolean(flags.archived));
       const hidden = flags.archived ? 0 : all.length - shown.length;
       out(shown, (v) => (v.length ? v.forEach(printStatus) : console.log(flags.archived ? "no archived threads" : "no threads")));
-      if (hidden) console.error(`${hidden} archived; cdx ls --archived shows them`);
+      if (hidden) console.error(`${hidden} archived; feat ls --archived shows them`);
       return;
     }
     case "archive":
@@ -221,7 +223,7 @@ async function main() {
         try { done.push(await codex.archive(ref, { restore: cmd === "unarchive" })); }
         catch (err) { process.exitCode = 1; done.push({ name: ref, error: err.message }); }
       }
-      return out(done, (v) => v.forEach((s) => (s.error ? console.error(`cdx: ${s.name}: ${s.error}`) : console.log(`${s.changed ? "" : "already "}${s.archived ? "archived" : cmd === "unarchive" && !s.changed ? "active" : "restored"} ${s.title ?? s.name}`))));
+      return out(done, (v) => v.forEach((s) => (s.error ? console.error(`feat: ${s.name}: ${s.error}`) : console.log(`${s.changed ? "" : "already "}${s.archived ? "archived" : cmd === "unarchive" && !s.changed ? "active" : "restored"} ${s.title ?? s.name}`))));
     }
     case "show":
       return out(await codex.thread(name).peek(Number(flags.n ?? 15)), (v) => {
@@ -268,7 +270,7 @@ async function main() {
 try {
   await main();
 } catch (err) {
-  console.error(`cdx: ${err.message}`);
+  console.error(`feat: ${err.message}`);
   process.exitCode = 1;
 } finally {
   await closeConnection();

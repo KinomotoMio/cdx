@@ -51,11 +51,11 @@ require('readline').createInterface({ input: process.stdin }).on('line', (l) => 
 });
 `;
 
-const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'cdx-agy-')));
+const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'feat-agy-')));
 const bin = path.join(tmp, 'bin'), work = path.join(tmp, 'work'), root = path.join(tmp, '.gemini/antigravity-cli');
 for (const d of [bin, work]) fs.mkdirSync(d);
 fs.writeFileSync(path.join(bin, 'agy'), FAKE, { mode: 0o755 });
-Object.assign(process.env, { HOME: tmp, CDX_HOME: path.join(tmp, '.cdx'), PATH: `${bin}:${process.env.PATH}`, FAKE_LOG: path.join(tmp, 'log'), FAKE_WORK: work });
+Object.assign(process.env, { HOME: tmp, FEAT_HOME: path.join(tmp, '.feat'), PATH: `${bin}:${process.env.PATH}`, FAKE_LOG: path.join(tmp, 'log'), FAKE_WORK: work });
 delete process.env.CLAUDE_CONFIG_DIR;
 execFileSync('git', ['init', '-q', work]);
 const { start, thread, ask, forget } = await import('../lib/threads.mjs');

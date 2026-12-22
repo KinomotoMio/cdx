@@ -4,8 +4,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'cdx-mode-')));
-process.env.CDX_HOME = tmp;
+const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'feat-mode-')));
+process.env.FEAT_HOME = tmp;
 const { Connection, closeConnection } = await import('../lib/connection.mjs');
 const { start, thread } = await import('../lib/threads.mjs');
 process.on('exit', () => fs.rmSync(tmp, { recursive: true, force: true }));

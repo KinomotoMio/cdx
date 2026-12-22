@@ -1,11 +1,11 @@
 {
-  "name": "cdx",
+  "name": "feat",
   "version": "0.0.1",
   "license": "MIT",
   "private": true,
   "type": "module",
   "bin": {
-    "cdx": "bin/cdx.mjs"
+    "feat": "bin/feat.mjs"
   },
   "engines": {
     "node": ">=20"

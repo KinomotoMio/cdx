@@ -1,11 +1,11 @@
 # Generating and editing images
 
-Claude cannot produce raster images. Two other agents can. Either way an image request is an ordinary cdx thread whose result is a picture, but the details differ:
+Claude cannot produce raster images. Two other agents can. Either way an image request is an ordinary feat thread whose result is a picture, but the details differ:
 
 | Provider | Start it with | Read before starting |
 |---|---|---|
-| Codex | `cdx start …` | [image-generation/codex.md](image-generation/codex.md) |
-| Antigravity (`agy`) | `cdx start … --agent agy` | [image-generation/agy.md](image-generation/agy.md) |
+| Codex | `feat start …` | [image-generation/codex.md](image-generation/codex.md) |
+| Antigravity (`agy`) | `feat start … --agent agy` | [image-generation/agy.md](image-generation/agy.md) |
 
 This page holds what is true for both. The provider page says where the file lands and what goes wrong there.
 
@@ -15,7 +15,7 @@ Use a provider for bitmaps: photos, illustrations, textures, sprites, product or
 
 ## Choosing a provider
 
-Use the one the person names. Otherwise look at `cdx quota` and take one with allowance to spare. Ask both only when the person wants two interpretations of the same brief.
+Use the one the person names. Otherwise look at `feat quota` and take one with allowance to spare. Ask both only when the person wants two interpretations of the same brief.
 
 To continue a picture, stay with the provider that made it; the other one has seen neither the picture nor the brief. Do not switch providers silently after a failure. Say which one failed and which one you are using now.
 

@@ -3,9 +3,9 @@
 Read [the shared guide](../image-generation.md) first. Codex uses the built-in image tool of the signed-in ChatGPT account.
 
 ```bash
-cdx start cover-art --read-only -f brief.md            # -i target.png to edit or follow an image
-cdx wait cover-art                                     # prints each image's path
-cdx send cover-art "Only change the kite to green. Keep everything else." --wait
+feat start cover-art --read-only -f brief.md            # -i target.png to edit or follow an image
+feat wait cover-art                                     # prints each image's path
+feat send cover-art "Only change the kite to green. Keep everything else." --wait
 ```
 
 **Where the file lands.** Codex saves every image under `~/.codex/generated_images/<thread>/`, whatever the thread's directory or sandbox, so a read-only thread is enough. The result's `images` list gives each one's `path`, the `revisedPrompt` Codex actually used, and a `failure` when generation failed. Only an entry with a `path` counts. When `images` is empty, no picture exists, whatever the text says.

@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'cdx-ask-'));
-process.env.CDX_HOME = tmp;
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'feat-ask-'));
+process.env.FEAT_HOME = tmp;
 const { Connection, closeConnection } = await import('../lib/connection.mjs');
 const { ask } = await import('../lib/threads.mjs');
 process.on('exit', () => fs.rmSync(tmp, { recursive: true, force: true }));
@@ -49,7 +49,7 @@ test('asks an ephemeral read-only fork and never writes to the source or the ind
     assert.equal(fs.existsSync(path.join(tmp, 'threads.json')), false);
   });
 });
-test('accepts obelisk ids, links, bare ids and cdx names; refuses other agents', async () => {
+test('accepts obelisk ids, links, bare ids and feat names; refuses other agents', async () => {
   fs.writeFileSync(path.join(tmp, 'threads.json'), JSON.stringify([{ name: 'job', id: ID, cwd: tmp }]));
   try {
     for (const ref of [`codex:${ID}`, `codex://threads/${ID}`, ID, 'job']) {
@@ -95,17 +95,17 @@ async function withThreads(turn, status, fn) {
 }
 const { thread, start, forget } = await import('../lib/threads.mjs');
 
-test('reads a session cdx did not start, admits an uncertain state, and refuses to change it', async () => {
+test('reads a session feat did not start, admits an uncertain state, and refuses to change it', async () => {
   await withThreads({ id: 't', status: 'interrupted', items: [{ type: 'agentMessage', text: 'last words' }] }, { type: 'notLoaded' }, async (calls) => {
     const s = await thread(`codex:${ID}`).peek();
-    assert.equal(s.title, 'Theirs'); assert.equal(s.cwd, tmp); assert.equal(s.lastMessage, 'last words'); assert.equal(s.startedByCdx, false);
+    assert.equal(s.title, 'Theirs'); assert.equal(s.cwd, tmp); assert.equal(s.lastMessage, 'last words'); assert.equal(s.startedByFeat, false);
     assert.match(s.state, /still running in another app/);
     assert.match((await thread(ID).result()).state, /still running in another app/);
-    for (const act of [(t) => t.wait(), (t) => t.steer('x'), (t) => t.interrupt(), (t) => t.send('x'), async (t) => t.diff()]) await assert.rejects(async () => act(thread(ID)), /cdx did not start/);
+    for (const act of [(t) => t.wait(), (t) => t.steer('x'), (t) => t.interrupt(), (t) => t.send('x'), async (t) => t.diff()]) await assert.rejects(async () => act(thread(ID)), /feat did not start/);
     assert.deepEqual([...new Set(calls.map(([m]) => m))], ['thread/read']);
   });
 });
-test('start --from forks the session into a new cdx thread in its directory', async () => {
+test('start --from forks the session into a new feat thread in its directory', async () => {
   await withThreads({ id: 't', status: 'completed', items: [] }, { type: 'idle' }, async (calls) => {
     const t = await start({ name: 'cont', prompt: 'go on', from: `codex://threads/${ID}` });
     try {
