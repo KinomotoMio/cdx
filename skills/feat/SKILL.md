@@ -1,6 +1,6 @@
 ---
 name: feat
-description: Bring another coding agent in on the work, as in "Claude feat. Codex". Delegate work to Codex, Claude Code or Antigravity (agy) threads that keep running on their own, then look in on them, steer, stop, continue and review them with the `feat` CLI or short scripts. Also asks questions of any earlier session of theirs, or continues from it, and shows how much of each one's allowance is left. Use when well-specified engineering work can run alongside yours or in parallel, when the user wants Codex, Claude or Antigravity to do, check or give an opinion on something (use this rather than running `claude -p`, `codex exec` or `agy -p` yourself), when the answer or context lives in an earlier session of one of them, or when a raster image needs to be generated or edited (photos, illustrations, mockups, transparent cutouts), which Claude cannot do itself. This is a command-line tool, unrelated to `feat:` commit messages and feature branches.
+description: Bring another coding agent in on the work. Delegate work to Codex, Claude Code or Antigravity (agy) threads that keep running on their own, then look in on them, steer, stop, continue and review them with the `feat` CLI or short scripts. Also asks questions of any earlier session of theirs, or continues from it, and shows how much of each one's allowance is left. Use when well-specified engineering work can run alongside yours or in parallel, when the user wants Codex, Claude or Antigravity to do, check or give an opinion on something (use this rather than running `claude -p`, `codex exec` or `agy -p` yourself), when the answer or context lives in an earlier session of one of them, or when a raster image needs to be generated or edited (photos, illustrations, mockups, transparent cutouts), which Claude cannot do itself. This is a command-line tool, unrelated to `feat:` commit messages and feature branches.
 metadata:
   version: "0.2"
 ---
@@ -9,7 +9,7 @@ metadata:
 
 Reply to the user in their language; this guide is in English.
 
-`feat` lets the agent you are bring in another one: Codex, Claude Code (`--agent claude`) or Antigravity (`--agent agy`), all with the same commands. When the user says "feat Codex" or "feat 一下 Claude", they mean this: bring that agent in for the task at hand. **Without `--agent` you get Codex**, so if you are Codex yourself, name another one.
+`feat` lets the agent you are bring in another one: Codex, Claude Code (`--agent claude`) or Antigravity (`--agent agy`), all with the same commands. **Without `--agent` you get Codex**, so if you are Codex yourself, name another one.
 
 ```bash
 # A second opinion: look, report, change nothing
