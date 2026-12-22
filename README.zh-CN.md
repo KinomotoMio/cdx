@@ -58,18 +58,19 @@ cdx forget api-auth
 
 | 命令 | 说明 |
 | --- | --- |
-| `cdx start <name> [prompt]` | 启动新线程（支持 `-f file`、`-C dir`、`--worktree`、`-m model`、`-e effort`、`--read-only`、`--net`、`--add-dir dir`、`-i image`、`--schema file.json`、`--wait`）。不传 `-m` 时使用当前模型列表中的默认模型。 |
+| `cdx start <name> [prompt]` | 启动新线程（支持 `-f file`、`-C dir`、`--worktree`、`--from session`、`-m model`、`-e effort`、`--read-only`、`--net`、`--add-dir dir`、`-i image`、`--schema file.json`、`--wait`）。不传 `-m` 时使用当前模型列表中的默认模型。 |
 | `cdx ls` | 列出 `cdx` 启动的线程及其当前状态 |
 | `cdx models [--all] [--provider id]` | 拉取 Codex 当前模型列表（`--all` 包含隐藏模型） |
-| `cdx show <name> [-n 15]` | 查看线程状态及最近 `n` 步执行记录 |
+| `cdx show <name\|session> [-n 15]` | 查看线程状态及最近 `n` 步执行记录，也可查看并非由 `cdx` 启动的 Codex 会话 |
 | `cdx wait <name> [--timeout 30m]` | 阻塞等待当前轮次结束并输出结果 |
 | `cdx result <name>` | 查看上一轮次的结束状态与输出 |
 | `cdx steer <name> <text\|-f file>` | 向正在运行的轮次追加引导信息（不中断执行） |
 | `cdx send <name> <text\|-f file>` | 在已停止的线程上发起新一轮对话（支持 `-i image`、`--schema file.json`、`-m`、`-e`、`--wait`） |
+| `cdx ask <session> <问题\|-f file>` | 向任意 Codex 会话提问（用 ID 或 `codex://threads/` 链接），问的是临时只读副本，原会话不变（`-m`、`-e`、`--schema`、`--timeout 10m`）。 |
 | `cdx stop <name>` | 中断当前正在运行的轮次 |
 | `cdx diff <name> [--stat]` | 查看线程启动以来的已提交与未提交变更 |
 | `cdx forget <name>` | 从 `cdx` 索引中移除该线程（Codex 内部仍保留原线程） |
-| `cdx run <script.mjs \| - \| -e code>` | 运行内置 `start`、`thread`、`list`、`all`、`forget` 的异步脚本 |
+| `cdx run <script.mjs \| - \| -e code>` | 运行内置 `start`、`thread`、`ask`、`list`、`all`、`forget` 的异步脚本 |
 | `cdx report <text\|-f file> [--thread name]` | 将 `cdx` 自身的问题诊断报告记录到 `~/.cdx/reports/` |
 
 所有命令均可加 `--json` 输出机器可读的 JSON；提示词与消息文本也支持通过 `stdin` 管道传入。
@@ -120,6 +121,7 @@ ln -s "$(pwd)/skills/cdx" ~/.gemini/config/skills/cdx
 
 ## 可靠性说明
 
+- **其他会话只读：** 对并非由 `cdx` 启动的 Codex 会话，`cdx` 只能查看（`show`、`result`）、提问（`ask`）或从中另起任务（`start --from`），不会引导、停止或追加轮次。若该会话正在其他应用中运行，Codex 会将其报告为已中断，`show` 会注明这一不确定性。由 `--from` 派生的线程存在期间，Codex 不允许删除原会话。
 - **基线提交对比：** 新启动的任务会记录起始 `HEAD` 提交，`cdx diff` 会同时包含后续新增提交与工作区未提交变更；无基线记录的旧任务则与当前 `HEAD` 对比。若多个写入者共用同一目录，diff 可能包含其他写入者的改动。
 - **异常启动保留现场：** 启动失败或超时的任务会保留在 `~/.cdx/threads.json` 中（标记为 `pending:<name>` 或 `failed-or-unknown`），不会被静默丢弃。重发或 `forget` 前请先用 `cdx show` / `cdx result` 检查，因为超时的请求可能已被服务端接收；对应的 worktree 也会保留以便恢复。
 - **RPC 超时与不自动重放：** 单次 RPC 调用超时时间为 30 秒。后续命令会自动重连，但所有写操作绝不会在后台自动重放。

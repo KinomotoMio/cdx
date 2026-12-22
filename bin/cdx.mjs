@@ -10,19 +10,21 @@ import { report } from "../lib/report.mjs";
 
 const HELP = `cdx — delegate work to Codex threads that keep running in Codex's app-server
 
-  cdx start <name> [prompt] [-f brief.md] [-C dir] [--worktree] [-m model] [-e effort]
+  cdx start <name> [prompt] [-f brief.md] [-C dir] [--worktree] [--from session] [-m model] [-e effort]
                    [--read-only] [--net] [--add-dir dir]... [-i image]... [--schema file.json] [--wait]
   cdx ls                          threads cdx started, with their state
   cdx models [--all] [--provider id] list models currently available from Codex
-  cdx show <name> [-n 15]         state and latest steps
+  cdx show <name|session> [-n 15] state and latest steps; also works on Codex sessions cdx did not start
   cdx wait <name> [--timeout 30m] block until the current turn ends; print its result
-  cdx result <name>               how the last turn ended
+  cdx result <name|session>       how the last turn ended
   cdx steer <name> <text|-f file> add guidance to the running turn
   cdx send <name> <text|-f file> [-i image]... [--schema file.json] [--wait]   a new turn on a stopped thread
   cdx stop <name>                 interrupt the running turn
+  cdx ask <session> <question|-f file> [-m model] [-e effort] [--schema file.json] [--timeout 10m]
+                                  ask any Codex session, by id or link, without changing it
   cdx diff <name> [--stat]        changes since the thread started
   cdx forget <name>               drop it from cdx's list (Codex keeps the thread)
-  cdx run <script.mjs | - | -e code>   run a script with start/thread/list/all/forget in scope
+  cdx run <script.mjs | - | -e code>   run a script with start/thread/ask/list/all/forget in scope
   cdx report <text|-f file> [--thread name]   record a problem with cdx itself in ~/.cdx/reports/
 
   --json prints machine-readable output for any command.`;
@@ -30,7 +32,7 @@ const HELP = `cdx — delegate work to Codex threads that keep running in Codex'
 function parse(argv) {
   const flags = { addDir: [], image: [] };
   const rest = [];
-  const value = { f: "file", C: "cwd", m: "model", e: "effort", n: "n", i: "image", "-schema": "schema", "-timeout": "timeout", "-add-dir": "addDir", "-thread": "thread", "-provider": "provider" };
+  const value = { f: "file", C: "cwd", m: "model", e: "effort", n: "n", i: "image", "-schema": "schema", "-timeout": "timeout", "-add-dir": "addDir", "-thread": "thread", "-provider": "provider", "-from": "from" };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === "-e" && rest[0] === "run") { flags.code = argv[++i]; continue; }
@@ -72,7 +74,7 @@ function schema(flags) {
 const clip = (s, n = 400) => (s && s.length > n ? s.slice(0, n) + "…" : s ?? "");
 
 function printStatus(s) {
-  console.log(`${s.name}  ${s.state}  turns=${s.turns}  ${s.cwd}${s.branch ? `  (${s.branch})` : ""}`);
+  console.log(`${s.title ?? s.name}  ${s.state}  turns=${s.turns}  ${s.cwd}${s.branch ? `  (${s.branch})` : ""}`);
   if (s.filesChanged?.length) console.log(`  files: ${s.filesChanged.join(", ")}`);
   if (s.lastMessage) console.log(`  last: ${clip(s.lastMessage, 300).replace(/\n/g, "\n        ")}`);
 }
@@ -101,14 +103,20 @@ function printResult(r) {
   if (r.text) console.log(`\n${r.text}`);
 }
 
+function printAnswer(r) {
+  console.log(`from codex ${r.from.id}  ${r.from.title ?? "(untitled)"}  (last active ${r.from.updatedAt.slice(0, 10)})`);
+  if (r.state !== "completed") console.log(`${r.state}${r.error ? `: ${r.error}` : ""}`);
+  if (r.text) console.log(`\n${r.text}`);
+}
+
 async function runScript(flags, file) {
   let code;
   if (flags.code != null) code = flags.code;
   else if (!file || file === "-") code = fs.readFileSync(0, "utf8");
   else code = fs.readFileSync(path.resolve(file), "utf8");
   const AsyncFunction = (async () => {}).constructor;
-  const fn = new AsyncFunction("start", "thread", "list", "all", "forget", code);
-  const out = await fn(codex.start, codex.thread, codex.list, codex.all, codex.forget);
+  const fn = new AsyncFunction("start", "thread", "ask", "list", "all", "forget", code);
+  const out = await fn(codex.start, codex.thread, codex.ask, codex.list, codex.all, codex.forget);
   if (out !== undefined) console.log(JSON.stringify(out, null, 2));
 }
 
@@ -147,6 +155,7 @@ async function main() {
         prompt: text(flags, words),
         cwd: flags.cwd,
         worktree: flags.worktree,
+        from: flags.from,
         model,
         effort: flags.effort,
         sandbox: flags.readOnly ? "read" : "write",
@@ -177,6 +186,11 @@ async function main() {
       const t = await codex.thread(name).send(text(flags, words), { schema: schema(flags), effort: flags.effort, model: flags.model, images: flags.image });
       if (flags.wait) return out(await t.wait(), printResult);
       return out({ sent: name }, () => console.log(`new turn on ${name}`));
+    }
+    case "ask": {
+      const answer = await codex.ask(name, text(flags, words), { model: flags.model, effort: flags.effort, schema: schema(flags), images: flags.image, ...(flags.timeout && { timeoutMs: duration(flags.timeout) }) });
+      if (answer.state !== "completed") process.exitCode = 1;
+      return out(answer, printAnswer);
     }
     case "stop": {
       const stopped = await codex.thread(name).interrupt();

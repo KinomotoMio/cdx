@@ -1,6 +1,6 @@
 ---
 name: cdx
-description: Delegate work to Codex threads that keep running in Codex's own app-server, then look in on them, steer, stop, continue and review them with the `cdx` CLI or short scripts. Use when a well-specified piece of engineering work can run alongside what you are doing, when several independent pieces can run in parallel, when the user asks to hand something to Codex, or when a raster image needs to be generated or edited (photos, illustrations, mockups, textures, transparent cutouts), which Claude cannot do itself.
+description: Delegate work to Codex threads that keep running in Codex's own app-server, then look in on them, steer, stop, continue and review them with the `cdx` CLI or short scripts. Also asks questions of any earlier Codex session, or continues from it. Use when a well-specified piece of engineering work can run alongside what you are doing, when several independent pieces can run in parallel, when the user asks to hand something to Codex, when the answer or context lives in an earlier Codex session, or when a raster image needs to be generated or edited (photos, illustrations, mockups, textures, transparent cutouts), which Claude cannot do itself.
 metadata:
   version: "0.1"
 ---
@@ -44,7 +44,7 @@ cdx wait api-auth          # in the background
 cdx diff api-auth
 ```
 
-When the work needs composition, such as several threads in parallel, a decision based on what one of them reported, or a review loop, write a short script and run it with `cdx run`. The script runs with `start`, `thread`, `list`, `all` and `forget` in scope, top-level `await` works, and whatever it `return`s is printed as JSON. It acts on the same threads as the commands, so you can start work in a script and look at it later with `cdx show`.
+When the work needs composition, such as several threads in parallel, a decision based on what one of them reported, or a review loop, write a short script and run it with `cdx run`. The script runs with `start`, `thread`, `ask`, `list`, `all` and `forget` in scope, top-level `await` works, and whatever it `return`s is printed as JSON. It acts on the same threads as the commands, so you can start work in a script and look at it later with `cdx show`.
 
 ```bash
 cdx run - <<'EOF'
@@ -63,7 +63,8 @@ Each script run is a new process. Write a complete script for each round instead
 
 ### Script reference
 
-- `start({ name, prompt, cwd?, worktree?, model?, effort?, sandbox?: "write" | "read", network?, addDirs?, images?, schema? })` returns a thread handle as soon as Codex accepts the work. `images` attaches local image files, as `-i` does on the command line.
+- `start({ name, prompt, cwd?, worktree?, from?, model?, effort?, sandbox?: "write" | "read", network?, addDirs?, images?, schema? })` returns a thread handle as soon as Codex accepts the work. `images` attaches local image files, as `-i` does on the command line.
+- `ask(session, question, { model, effort, schema, images, timeoutMs })` returns `{ from, state, text, parsed, error }`.
 - `thread(nameOrId)` returns a handle to a thread cdx started earlier. `list()` returns every one with its state.
 - Each handle has these methods:
   - `status()` and `peek(n)`: state, last message, and recent steps.
@@ -78,6 +79,33 @@ Each script run is a new process. Write a complete script for each round instead
   - `commands`, each with its exit code, and `durationMs`.
   - `images`: generated images with their saved `path`, `revisedPrompt` and any `failure`.
 - `all(tasksOrThunks, { limit })` runs thunks with bounded concurrency and keeps the order.
+
+## Using what another session already knows
+
+An earlier Codex session often holds context you would otherwise have to rebuild. cdx works with any Codex session, not only the ones it started. Sessions are named by id (`codex:<id>` as obelisk prints it, a `codex://threads/<id>` link, or the bare id).
+
+1. **Find it.** The user usually describes a session rather than giving its id. Search with obelisk if it is installed; otherwise ask the user for the link. Try several wordings, and judge the candidates by reading around the matches, not by title alone.
+2. **Read it.** If the record already answers the question, stop there. `cdx show <session>` gives the state and latest steps.
+3. **Ask it** when the record does not settle the matter, for example why something was rejected or what was left unverified:
+
+   ```bash
+   cdx ask codex:<id> "Why did we decide against the SDK? What was never verified?"
+   ```
+
+   The question goes to a temporary read-only copy, so the original session is not changed, even if it is running. Each question starts from the original again and does not see earlier questions.
+4. **Continue from it** when the work itself should go on with that context. This starts a new cdx thread that knows the whole conversation; the original stays as it was, though Codex will not delete it while the new thread exists:
+
+   ```bash
+   cdx start api-auth-2 --from codex:<id> --worktree -f next-step.md
+   ```
+
+Keep in mind:
+
+- **Not found is not the same as never discussed.** Say what you searched. For Chinese, Japanese or Korean words, obelisk's `search()` misses text inside a sentence; match substrings with `sql()` instead, for example `sql("select session_id, count(*) n from messages where content_type = 'text' and text like ? group by session_id order by n desc limit 20", "%登录过期%")`. If obelisk warns about an incomplete inventory, recent sessions may be missing.
+- **Say which session an answer came from.** If two candidates remain plausible, show both to the user instead of picking one; the wrong session answers just as confidently.
+- **An answer is that session's recollection**, not a check of the current code. Verify what you are going to rely on.
+- **The state of a session cdx did not start can be uncertain.** Codex reports a session that is running in another app as interrupted, and `show` says so. cdx does not steer, stop or add turns to such sessions.
+- An archived session must be unarchived by the user first. `ask` supports Codex sessions only for now.
 
 ## Choosing work and models
 

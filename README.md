@@ -58,18 +58,19 @@ cdx forget api-auth
 
 | Command | Description |
 | --- | --- |
-| `cdx start <name> [prompt]` | Start a thread (`-f file`, `-C dir`, `--worktree`, `-m model`, `-e effort`, `--read-only`, `--net`, `--add-dir dir`, `-i image`, `--schema file.json`, `--wait`). Without `-m`, it uses the current catalog default. |
+| `cdx start <name> [prompt]` | Start a thread (`-f file`, `-C dir`, `--worktree`, `--from session`, `-m model`, `-e effort`, `--read-only`, `--net`, `--add-dir dir`, `-i image`, `--schema file.json`, `--wait`). Without `-m`, it uses the current catalog default. |
 | `cdx ls` | List threads started by `cdx` with their current state |
 | `cdx models [--all] [--provider id]` | Query the current Codex model catalog (`--all` includes hidden models) |
-| `cdx show <name> [-n 15]` | Show thread state and its latest `n` steps |
+| `cdx show <name\|session> [-n 15]` | Show thread state and its latest `n` steps; also works on Codex sessions `cdx` did not start |
 | `cdx wait <name> [--timeout 30m]` | Block until the current turn finishes and print its result |
 | `cdx result <name>` | Print how the last turn ended |
 | `cdx steer <name> <text\|-f file>` | Add guidance to a running turn without stopping it |
 | `cdx send <name> <text\|-f file>` | Start a new turn on a stopped thread (`-i image`, `--schema file.json`, `-m`, `-e`, `--wait`) |
+| `cdx ask <session> <question\|-f file>` | Ask any Codex session, by id or `codex://threads/` link, through a temporary read-only copy (`-m`, `-e`, `--schema`, `--timeout 10m`). The original is not changed. |
 | `cdx stop <name>` | Interrupt the running turn |
 | `cdx diff <name> [--stat]` | Show committed and uncommitted changes since the thread started |
 | `cdx forget <name>` | Remove the thread from `cdx`'s index (Codex keeps the underlying thread) |
-| `cdx run <script.mjs \| - \| -e code>` | Run an async script with `start`, `thread`, `list`, `all`, and `forget` in scope |
+| `cdx run <script.mjs \| - \| -e code>` | Run an async script with `start`, `thread`, `ask`, `list`, `all`, and `forget` in scope |
 | `cdx report <text\|-f file> [--thread name]` | Save a diagnostic report for `cdx` itself under `~/.cdx/reports/` |
 
 Pass `--json` to any command for machine-readable JSON output. Prompts and messages can also be piped via `stdin`.
@@ -120,6 +121,7 @@ ln -s "$(pwd)/skills/cdx" ~/.gemini/config/skills/cdx
 
 ## Reliability notes
 
+- **Other sessions are read-only:** For a Codex session `cdx` did not start, it can look (`show`, `result`), ask (`ask`), or start new work from it (`start --from`), but never steers, stops, or adds turns. Codex reports a session running in another app as interrupted; `show` marks that uncertainty. Codex will not delete a session while a thread made with `--from` still exists.
 - **Baseline diffs:** New tasks record their starting `HEAD` commit; `cdx diff` includes both subsequent commits and uncommitted working-tree changes. Older entries without a recorded baseline compare against `HEAD`. Diffs in shared directories may include other writers' changes.
 - **Uncertain startups stay inspectable:** Failed or timed-out starts remain in `~/.cdx/threads.json` (`pending:<name>` or `failed-or-unknown`) rather than being silently discarded. Check `cdx show` / `cdx result` before retrying or forgetting—a timed-out RPC may still have reached the daemon. Worktrees are retained for recovery.
 - **Timeouts & no auto-replay:** RPC calls time out after 30 seconds. Subsequent commands reconnect automatically, and mutations are never replayed behind your back.
